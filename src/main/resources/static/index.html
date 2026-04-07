@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Bilregister</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.3.7/dist/css/bootstrap.min.css" integrity="sha384-BVYiiSIFeK1dGmJRAkycuHAHRg32OmUcww7on3RYdg4Va+PmSTsz/K68vbdEjh4u" crossorigin="anonymous">
+    <style>
+        .feilmelding {
+            color: red;
+            margin-bottom: 10px;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+</head>
+<body>
+<div class="container">
+    <div class="row">
+
+        <div class="col-md-4">
+            <form class="form">
+                <h1>Bilregister</h1>
+
+                <div class="form-group">
+                    <label for="bilMerke">Bilmerke</label>
+                    <select class="form-control" id="bilMerke">
+                        <option value="">Velg bilmerke</option>
+                        <option>Mercedes</option>
+                        <option>BMW</option>
+                        <option>Audi</option>
+                    </select>
+                    <span id="tomBil" class="feilmelding"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="modell">Årsmodell</label>
+                    <input type="text" class="form-control" id="modell">
+                    <span id="tomModell" class="feilmelding"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="eier">Eier navn</label>
+                    <input type="text" class="form-control" id="eier">
+                    <span id="tomEier" class="feilmelding"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="text" class="form-control" id="email">
+                    <span id="tomEmail" class="feilmelding"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="tlfNr">TelefonNr</label>
+                    <input type="text" class="form-control" id="tlfNr">
+                    <span id="tomTelefon" class="feilmelding"></span>
+                </div>
+
+
+                <button onclick="regBil()" type="button" class="btn btn-primary">Registrer</button>
+            </form>
+        </div>
+
+        <div class="col-md-8">
+            <h2>Alle biler:</h2>
+            <div id="result" class="table-responsive"></div>
+            <button onclick="slettAlleBiler()" class="btn btn-danger">Slett Alle</button>
+            <button onclick="hentAlleBiler()" class="btn btn-primary">Hent alle biler</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(function() {
+        hentAlleBiler();
+    });
+    function regBil(){
+        valgtBil1 = document.getElementById("bilMerke").value;
+        aarsModell1 = document.getElementById("modell").value;
+        navn1 = document.getElementById("eier").value;
+        email1 = document.getElementById("email").value;
+        tlfNr1 = document.getElementById("tlfNr").value;
+
+        let valid = true;
+
+        if(valgtBil1 === ""){
+            valid = false
+            document.getElementById("tomBil").innerText = "Du må velge en bilmerke"
+        }
+        else{
+            document.getElementById("tomBil").innerHTML = "";
+        }
+
+        if (!/^\d{4}$/.test(aarsModell1)){
+            valid = false;
+            document.getElementById("tomModell").innerText = "Den må jo ha et årsmodell med fire sifre";
+        }
+        else{
+            document.getElementById("tomModell").innerText = "";
+        }
+        if (navn1.trim() === ""){
+            valid = false
+            document.getElementById("tomEier").innerText = "Du må skrive inn et navn";
+        }
+        else{
+            document.getElementById("tomEier").innerText="";
+        }
+        if (!/^[^@]+@[^@]+\.[^@]+$/.test(email1)){
+            valid = false
+            document.getElementById("tomEmail").innerText = "Skriv inn en gyldig email";
+        }
+        else{
+            document.getElementById("tomEmail").innerText = "";
+        }
+        if (tlfNr1 === ""){
+            valid = false
+            document.getElementById("tomTelefon").innerText = "Du må skrive inn et ordentlig telefonNr"
+        }
+        else{
+            document.getElementById("tomTelefon").innerText = ""
+        }
+
+        if(valid){
+            const motorvogn = {
+                bilMerke : valgtBil1,
+                aarsModell : aarsModell1,
+                eier : navn1,
+                email : email1,
+                tlfNr : tlfNr1
+            };
+        }
+        $.post("/lagre", motorvogn, function() {
+            hentAlleBiler();  // Oppdater tabellen etter lagring
+        });
+        $("#bilMerke").val("")
+        $("#modell").val("")
+        $("#eier").val("")
+        $("#email").val("")
+        $("#tlfNr").val("")
+
+    }
+    function hentAlleBiler(){
+        $.get("/hentAlle",function(biler){
+            formaterData(biler)
+        });
+    }
+
+    function formaterData(biler){
+        let ut = "<table class='table table-striped'>" +
+            "<tr><th>Bilmerke</th><th>Årsmodell</th><th>Eier</th><th>Email</th><th>Telefon</th></tr>"
+
+        for (const bil of biler) {
+            ut += "<tr><td>" + bil.bilMerke + "</td><td>" + bil.aarsModell + "</td><td>" + bil.navn + "</td><td>" + bil.email + "</td>" +
+                "<td>" + bil.tlfNr + "</td>" +
+                "<td> <button class='btn btn-danger' onclick='slettEnBil(\"" + bil.tlfNr + "\")'> Slett </button> </td>" +
+                "</tr>";
+        }
+
+        ut += "</table>"
+        $("#result").html(ut)
+    }
+
+    function slettEnBil(tlfNr){
+        const url = "/slettEnVogn?tlfNr=" + tlfNr
+        $.get(url,function(){
+            hentAlleBiler();
+        });
+    }
+    function slettAlleBiler() {
+        $.get("/slettAlle", function () {
+            hentAlleBiler();
+        });
+    }
+</script>
+</body>
+</html>
